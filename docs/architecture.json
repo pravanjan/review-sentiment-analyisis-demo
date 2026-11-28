@@ -1,0 +1,483 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "ReviewPulse Sentiment Architecture",
+    "locale": "en",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1380,
+      700
+    ],
+    "views": [
+      {
+        "id": "realtime",
+        "label": "Realtime analysis",
+        "focus": [
+          "dashboard",
+          "auth",
+          "api",
+          "reviewsvc",
+          "db",
+          "bus",
+          "worker",
+          "ollama",
+          "sse"
+        ],
+        "note": "New review is saved, published after commit, analysed by the local LLM and pushed back over SSE."
+      },
+      {
+        "id": "optin",
+        "label": "Per-customer opt-in",
+        "focus": [
+          "dashboard",
+          "auth",
+          "api",
+          "batch",
+          "db",
+          "worker",
+          "ollama"
+        ],
+        "note": "Enable sets the account flag and queues every unanalysed review; disable hides sentiment and stops analysis."
+      },
+      {
+        "id": "batch",
+        "label": "Admin batch",
+        "focus": [
+          "admin",
+          "auth",
+          "api",
+          "batch",
+          "worker",
+          "db",
+          "ollama"
+        ],
+        "note": "Backfill for one or all customers: mark PENDING, enqueue at batch priority."
+      },
+      {
+        "id": "summary",
+        "label": "Review summary",
+        "focus": [
+          "worker",
+          "insight",
+          "ollama",
+          "db",
+          "sse",
+          "dashboard"
+        ],
+        "note": "New analyses mark the summary stale; after a quiet period the LLM rewrites it from stored results and SSE pushes it."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "dashboard",
+      "type": "frontend",
+      "label": "Solid.js Dashboard",
+      "sublabel": "Vite :5173",
+      "pos": [
+        30,
+        280
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "sim",
+      "type": "external",
+      "label": "Review Simulator",
+      "sublabel": "simulate-reviews.mjs",
+      "pos": [
+        30,
+        480
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "admin",
+      "type": "external",
+      "label": "Admin client",
+      "sublabel": "curl / ops",
+      "pos": [
+        30,
+        600
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "Auth Interceptors",
+      "sublabel": "Bearer / Admin key",
+      "pos": [
+        260,
+        280
+      ],
+      "size": [
+        140,
+        64
+      ],
+      "tag": "tenant = token"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "REST API",
+      "sublabel": "Spring Boot :8080",
+      "brand": "spring",
+      "pos": [
+        490,
+        280
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "reviewsvc",
+      "type": "backend",
+      "label": "ReviewService",
+      "sublabel": "save + publish",
+      "pos": [
+        720,
+        80
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "batch",
+      "type": "backend",
+      "label": "AnalysisService",
+      "sublabel": "enable / disable / batch",
+      "pos": [
+        720,
+        480
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "bus",
+      "type": "messagebus",
+      "label": "Spring Events",
+      "sublabel": "in-process pub/sub",
+      "pos": [
+        950,
+        80
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "AnalysisWorker",
+      "sublabel": "priority queue x2",
+      "pos": [
+        950,
+        280
+      ],
+      "size": [
+        140,
+        64
+      ],
+      "tag": "skips opted-out"
+    },
+    {
+      "id": "ollama",
+      "type": "external",
+      "label": "Ollama",
+      "sublabel": "llama3.1:8b :11434",
+      "brand": "ollama",
+      "pos": [
+        1180,
+        280
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "H2 Database",
+      "sublabel": "file DB + opt-in flag",
+      "pos": [
+        720,
+        280
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "sse",
+      "type": "backend",
+      "label": "SseHub",
+      "sublabel": "per-account emitters",
+      "pos": [
+        1180,
+        80
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "insight",
+      "type": "backend",
+      "label": "InsightService",
+      "sublabel": "stores account_insight",
+      "pos": [
+        1180,
+        480
+      ],
+      "size": [
+        140,
+        64
+      ],
+      "tag": "debounced"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Spring Boot backend (localhost)",
+      "wraps": [
+        "auth",
+        "api",
+        "reviewsvc",
+        "batch",
+        "bus",
+        "worker",
+        "db",
+        "sse",
+        "insight"
+      ],
+      "pad": 14
+    }
+  ],
+  "connections": [
+    {
+      "id": "dash-auth",
+      "from": "dashboard",
+      "to": "auth",
+      "label": "REST + Bearer",
+      "variant": "emphasis"
+    },
+    {
+      "id": "sim-auth",
+      "from": "sim",
+      "to": "auth",
+      "label": "POST /api/reviews",
+      "fromSide": "right",
+      "toSide": "bottom",
+      "labelSegment": 0
+    },
+    {
+      "id": "admin-auth",
+      "from": "admin",
+      "to": "auth",
+      "label": "X-Admin-Key",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "bottom",
+      "labelSegment": 0
+    },
+    {
+      "id": "auth-api",
+      "from": "auth",
+      "to": "api",
+      "label": "accountId",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-reviewsvc",
+      "from": "api",
+      "to": "reviewsvc",
+      "label": "create review",
+      "variant": "emphasis",
+      "fromSide": "top",
+      "toSide": "left"
+    },
+    {
+      "id": "reviewsvc-db",
+      "from": "reviewsvc",
+      "to": "db",
+      "label": "review (+ PENDING)",
+      "labelDy": 60
+    },
+    {
+      "id": "reviewsvc-bus",
+      "from": "reviewsvc",
+      "to": "bus",
+      "label": "ReviewCreated",
+      "variant": "emphasis"
+    },
+    {
+      "id": "bus-worker",
+      "from": "bus",
+      "to": "worker",
+      "label": "after commit",
+      "variant": "emphasis",
+      "labelDy": 60
+    },
+    {
+      "id": "worker-sse",
+      "from": "worker",
+      "to": "sse",
+      "label": "AnalysisCompleted",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "bus-sse",
+      "from": "bus",
+      "to": "sse",
+      "label": "subscribe"
+    },
+    {
+      "id": "worker-ollama",
+      "from": "worker",
+      "to": "ollama",
+      "label": "POST /api/chat",
+      "variant": "emphasis"
+    },
+    {
+      "id": "worker-db",
+      "from": "worker",
+      "to": "db",
+      "label": "save result"
+    },
+    {
+      "id": "api-db",
+      "from": "api",
+      "to": "db",
+      "label": "JPA queries"
+    },
+    {
+      "id": "api-batch",
+      "from": "api",
+      "to": "batch",
+      "label": "enable | disable | run"
+    },
+    {
+      "id": "batch-db",
+      "from": "batch",
+      "to": "db",
+      "label": "set flag, mark PENDING"
+    },
+    {
+      "id": "batch-worker",
+      "from": "batch",
+      "to": "worker",
+      "label": "enqueue batch",
+      "variant": "dashed"
+    },
+    {
+      "id": "sse-dashboard",
+      "from": "sse",
+      "to": "dashboard",
+      "label": "SSE /api/events",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "top",
+      "via": [
+        [
+          1250,
+          40
+        ],
+        [
+          100,
+          40
+        ]
+      ]
+    },
+    {
+      "id": "worker-insight",
+      "from": "worker",
+      "to": "insight",
+      "label": "mark stale",
+      "variant": "dashed"
+    },
+    {
+      "id": "insight-ollama",
+      "from": "insight",
+      "to": "ollama",
+      "label": "summarize"
+    },
+    {
+      "id": "insight-sse",
+      "from": "insight",
+      "to": "sse",
+      "label": "updated",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "right",
+      "via": [
+        [
+          1358,
+          512
+        ],
+        [
+          1358,
+          112
+        ]
+      ],
+      "labelAt": [
+        1350,
+        412
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Per-customer opt-in",
+      "items": [
+        "Off by default: reviews only, sentiment API returns 409",
+        "Enable: analyse all unanalysed reviews, then realtime",
+        "Disable: hidden, not analysed, results kept"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Realtime path",
+      "items": [
+        "Review + PENDING analysis saved in one transaction",
+        "ReviewCreated enqueued after commit, ahead of batch work",
+        "Result pushed to the dashboard over SSE"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Review summary",
+      "items": [
+        "Written from stored analyses: stats, topic counts, per-review notes",
+        "Balance decided in code; counts come from the DB, not the LLM",
+        "Regenerated after batch, ~10 s after new reviews, or on Refresh"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "$schema": "https://shadcn-solid.com/schema.json",
+  "tailwind": { "css": "src/index.css", "color": "zinc", "prefix": "" },
+  "alias": { "component": "@/components", "cn": "@/lib/utils" }
+}
